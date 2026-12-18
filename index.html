@@ -506,7 +506,28 @@
             e.preventDefault();
             stepBackward();
           }
+          
         });
+
+        const deck = document.querySelector('.deck');
+
+        deck?.addEventListener('click', (e) => {
+          if (!started) return;
+
+          // Игнорируем клики по интерактивным элементам и регулятору громкости
+          if (e.target.closest('[data-volume-control], input, button, a, label, summary')) {
+            return;
+          }
+
+          // Не листаем слайд, если пользователь выделил текст
+          const selection = window.getSelection?.();
+          if (selection && selection.toString().trim().length > 0) {
+            return;
+          }
+
+          stepForward();
+        });
+
 
   </script>
 </body>
