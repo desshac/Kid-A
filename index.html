@@ -40,8 +40,10 @@
 
     .deck {
       position: relative;
-      width: min(100vw, 177.78vh);
-      height: min(56.25vw, 100vh);
+      width: 1920px;
+      height: 1080px;
+      flex: 0 0 auto;
+      transform-origin: center center;
       background-color: #000000;
       overflow: hidden;
     }
@@ -179,9 +181,9 @@
 
     .slide .quote-box {
       position: relative;
-      max-width: min(74ch, 100%);
-      max-height: 46vh;
-      padding: 10px 18px 10px 42px;
+      max-width: 1100px;
+      max-height: 480px;
+      padding: 12px 24px 12px 54px;
       text-align: left;
       color: #f3f3f3;
       overflow: hidden;
@@ -191,7 +193,7 @@
       position: relative;
       margin: 0;
       font-style: italic;
-      font-size: clamp(14px, 1.7vw, 28px);
+      font-size: 28px;
       line-height: 1.38;
     }
 
@@ -219,7 +221,7 @@
     .slide .quote-box .quote-author {
       margin-top: 8px;
       font-style: normal;
-      font-size: clamp(12px, 1.05vw, 16px);
+      font-size: 18px;
       letter-spacing: 0.03em;
       color: rgba(255, 255, 255, 0.68);
       text-align: left;
@@ -228,10 +230,6 @@
     .slide .quote-box .quote-author::before {
       content: "— ";
     }
-
-
-    
-
   </style>
 </head>
 <body>
@@ -265,16 +263,16 @@
       <section class="slide" data-audio="./media/slide3.mp3">
         <img class="bg-media" src="./media/bg2.jpg" alt="" style="opacity: 0.35;"/>
         <div class="slide-content reveal-item">
-          <img class="slide-img img-sm" src="./media/OK.jpg" alt="" 
+          <img class="slide-img img-sm" src="./media/OK.jpg" alt=""
             style="position: absolute; left: 10%; top: 20% ;"/>
           <p class="lead" style="position: absolute; left: 10%; top: 50%;">OK Computer (1997)</p>
-          <img class="slide-img img-sm" src="./media/KidA.jpg" alt="" 
+          <img class="slide-img img-sm" src="./media/KidA.jpg" alt=""
             style="position: absolute; left: 10%; top: 60% ;"/>
           <p class="lead" style="position: absolute; left: 10%; top: 90%;">Kid A (2000)</p>
           <p class="reveal-item lead" style="position: absolute; left: 30%; top: 20%; right: 5%; text-align: left;">
-            После выхода OK Computer участники группы столкнулись с творческим кризисом, 
+            После выхода OK Computer участники группы столкнулись с творческим кризисом,
             а у Тома Йорка появились сильные психические проблемы.<br>
-            В поисках нового он начал слушать исколючительно электронную музыку, такую как Aphex Twin и Autechre. 
+            В поисках нового он начал слушать исколючительно электронную музыку, такую как Aphex Twin и Autechre.
             Под вдохновением от них и появился альбом Kid A.
           </p>
         </div>
@@ -300,14 +298,34 @@
   <script>
     const START_FADE_MS = 2000; // Затухание стартовой картинки (мс)
     const CROSSFADE_SEC = 0.8;  // Кроссфейд музыки между слайдами (сек)
+    const BASE_WIDTH = 1920;
+    const BASE_HEIGHT = 1080;
 
     const startScreen = document.getElementById('start-screen');
     const startImg = document.getElementById('start-img');
+    const stage = document.querySelector('.stage');
+    const deck = document.querySelector('.deck');
     const slides = Array.from(document.querySelectorAll('.slide'));
 
     let started = false;
     let isStarting = false;
     let currentIndex = -1;
+
+    function fitDeck() {
+      if (!stage || !deck) return;
+      const scale = Math.min(
+        stage.clientWidth / BASE_WIDTH,
+        stage.clientHeight / BASE_HEIGHT
+      );
+      deck.style.transform = `scale(${scale})`;
+    }
+
+    if (window.ResizeObserver && stage) {
+      new ResizeObserver(fitDeck).observe(stage);
+    }
+    window.addEventListener('resize', fitDeck);
+    document.addEventListener('fullscreenchange', fitDeck);
+    fitDeck();
 
     // Web Audio API для мгновенного старта без задержки
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -392,143 +410,140 @@
       });
     }
 
-        let revealStep = -1;
+    let revealStep = -1;
 
-        function getRevealItems(slide) {
-          return slide ? Array.from(slide.querySelectorAll('.reveal-item')) : [];
+    function getRevealItems(slide) {
+      return slide ? Array.from(slide.querySelectorAll('.reveal-item')) : [];
+    }
+
+    function applyRevealState(slide, step) {
+      getRevealItems(slide).forEach((el, i) => {
+        el.classList.toggle('is-revealed', i <= step);
+      });
+    }
+
+    function showSlide(index, skipAudio = false) {
+      if (index < 0 || index >= slides.length || index === currentIndex) return;
+
+      slides.forEach((slide, idx) => {
+        slide.classList.toggle('active', idx === index);
+      });
+
+      currentIndex = index;
+      revealStep = -1;
+      slides.forEach((slide) => applyRevealState(slide, -1));
+
+      syncVideos(index);
+
+      if (!skipAudio) {
+        playAudioWithCrossfade(slides[index].dataset.audio, false);
+      }
+    }
+
+    function stepForward() {
+      const currentSlide = slides[currentIndex];
+      const items = getRevealItems(currentSlide);
+
+      if (items.length > 0 && revealStep < items.length - 1) {
+        revealStep++;
+        applyRevealState(currentSlide, revealStep);
+        return;
+      }
+
+      if (currentIndex < slides.length - 1) {
+        showSlide(currentIndex + 1);
+      }
+    }
+
+    function stepBackward() {
+      const currentSlide = slides[currentIndex];
+      const items = getRevealItems(currentSlide);
+
+      if (items.length > 0 && revealStep >= 0) {
+        revealStep--;
+        applyRevealState(currentSlide, revealStep);
+        return;
+      }
+
+      if (currentIndex > 0) {
+        showSlide(currentIndex - 1);
+      }
+    }
+
+    function startPresentation() {
+      if (started || isStarting) return;
+      isStarting = true;
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      if (slides[0] && slides[0].dataset.audio) {
+        playAudioWithCrossfade(slides[0].dataset.audio, true);
+      }
+
+      startImg.classList.add('fade-out');
+
+      setTimeout(() => {
+        started = true;
+        isStarting = false;
+        startScreen.classList.add('hidden');
+        showSlide(0, true);
+        fitDeck();
+      }, START_FADE_MS);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    startImg.addEventListener('click', startPresentation);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (!started) {
+        if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+          e.preventDefault();
+          startPresentation();
         }
+        return;
+      }
 
-        function applyRevealState(slide, step) {
-          getRevealItems(slide).forEach((el, i) => {
-            el.classList.toggle('is-revealed', i <= step);
-          });
-        }
+      if (e.code === 'ArrowRight' || e.code === 'Space') {
+        e.preventDefault();
+        stepForward();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepBackward();
+      }
+    });
 
-        function showSlide(index, skipAudio = false) {
-          if (index < 0 || index >= slides.length || index === currentIndex) return;
+    deck?.addEventListener('click', (e) => {
+      if (!started) return;
 
-          slides.forEach((slide, idx) => {
-            slide.classList.toggle('active', idx === index);
-          });
+      // Игнорируем клики по интерактивным элементам и регулятору громкости
+      if (e.target.closest('[data-volume-control], input, button, a, label, summary')) {
+        return;
+      }
 
-          currentIndex = index;
-          revealStep = -1;
-          slides.forEach((slide) => applyRevealState(slide, -1));
+      // Не листаем слайд, если пользователь выделил текст
+      const selection = window.getSelection?.();
+      if (selection && selection.toString().trim().length > 0) {
+        return;
+      }
 
-          syncVideos(index);
-
-          if (!skipAudio) {
-            playAudioWithCrossfade(slides[index].dataset.audio, false);
-          }
-        }
-
-        function stepForward() {
-          const currentSlide = slides[currentIndex];
-          const items = getRevealItems(currentSlide);
-
-          if (items.length > 0 && revealStep < items.length - 1) {
-            revealStep++;
-            applyRevealState(currentSlide, revealStep);
-            return;
-          }
-
-          if (currentIndex < slides.length - 1) {
-            showSlide(currentIndex + 1);
-          }
-        }
-
-        function stepBackward() {
-          const currentSlide = slides[currentIndex];
-          const items = getRevealItems(currentSlide);
-
-          if (items.length > 0 && revealStep >= 0) {
-            revealStep--;
-            applyRevealState(currentSlide, revealStep);
-            return;
-          }
-
-          if (currentIndex > 0) {
-            showSlide(currentIndex - 1);
-          }
-        }
-
-        function startPresentation() {
-          if (started || isStarting) return;
-          isStarting = true;
-
-          if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
-          }
-
-          if (slides[0] && slides[0].dataset.audio) {
-            playAudioWithCrossfade(slides[0].dataset.audio, true);
-          }
-
-          startImg.classList.add('fade-out');
-
-          setTimeout(() => {
-            started = true;
-            isStarting = false;
-            startScreen.classList.add('hidden');
-            showSlide(0, true);
-          }, START_FADE_MS);
-        }
-
-        function toggleFullscreen() {
-          if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-          } else {
-            document.exitFullscreen().catch(() => {});
-          }
-        }
-
-        startImg.addEventListener('click', startPresentation);
-
-        document.addEventListener('keydown', (e) => {
-          if (e.code === 'KeyF') {
-            e.preventDefault();
-            toggleFullscreen();
-            return;
-          }
-
-          if (!started) {
-            if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
-              e.preventDefault();
-              startPresentation();
-            }
-            return;
-          }
-
-          if (e.code === 'ArrowRight' || e.code === 'Space') {
-            e.preventDefault();
-            stepForward();
-          } else if (e.code === 'ArrowLeft') {
-            e.preventDefault();
-            stepBackward();
-          }
-          
-        });
-
-        const deck = document.querySelector('.deck');
-
-        deck?.addEventListener('click', (e) => {
-          if (!started) return;
-
-          // Игнорируем клики по интерактивным элементам и регулятору громкости
-          if (e.target.closest('[data-volume-control], input, button, a, label, summary')) {
-            return;
-          }
-
-          // Не листаем слайд, если пользователь выделил текст
-          const selection = window.getSelection?.();
-          if (selection && selection.toString().trim().length > 0) {
-            return;
-          }
-
-          stepForward();
-        });
-
-
+      stepForward();
+    });
   </script>
 </body>
 </html>
+```[cite: 4]
